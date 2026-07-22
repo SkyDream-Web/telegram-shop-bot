@@ -10,21 +10,33 @@ export async function addToCart(ctx: Context, productId: number) {
   await cartsRepo.addItem(cart.id, productId);
 }
 
-async function showCart(ctx: Context) {
+export async function showCart(ctx: Context) {
   if (!ctx.from) return;
   const user = await usersRepo.findOrCreate(ctx.from.id);
   const cart = await cartsRepo.getOrCreate(user.id);
   const items = await cartsRepo.getItems(cart.id);
 
   if (items.length === 0) {
-    return ctx.reply('🛒 Ваша корзина пуста.');
+    return ctx.reply('🛒 Ваша корзина пуста.', {
+      reply_markup: {
+        keyboard: [
+          [{ text: '🛍 Каталог' }, { text: '🔍 Поиск' }],
+          [{ text: '🛒 Корзина' }, { text: '✅ Оформить заказ' }],
+          [{ text: '📦 Мои заказы' }],
+          [{ text: '📍 Адреса доставки' }],
+          [{ text: '💬 Связаться с менеджером' }],
+          [{ text: 'ℹ️ Помощь' }],
+        ],
+        resize_keyboard: true,
+      },
+    });
   }
 
   let total = 0;
-  const lines: string[] = ['*Ваша корзина:*\n'];
+  const lines: string[] = ['*🛒 Ваша корзина:*\n'];
 
   for (const item of items) {
-    const subtotal = item.product.price * item.quantity;
+    const subtotal = Number(item.product.price) * item.quantity;
     total += subtotal;
     lines.push(
       `• ${item.product.name} x${item.quantity} — ${subtotal.toFixed(2)} ₽`,
@@ -34,12 +46,13 @@ async function showCart(ctx: Context) {
   lines.push(`\n*Итого: ${total.toFixed(2)} ₽*`);
 
   const buttons: any[][] = items.map((item) => [
-    Markup.button.callback(`➖ ${item.product.name}`, `cart:dec:${item.id}`),
-    Markup.button.callback(`➕ ${item.product.name}`, `cart:inc:${item.id}`),
+    Markup.button.callback(`➖`, `cart:dec:${item.id}`),
+    Markup.button.callback(`${item.product.name} (${item.quantity})`, `noop`),
+    Markup.button.callback(`➕`, `cart:inc:${item.id}`),
   ]);
 
   buttons.push([Markup.button.callback('🗑 Очистить корзину', 'cart:clear')]);
-  buttons.push([Markup.button.callback('✅ Оформить заказ', 'cart:checkout')]);
+  buttons.push([Markup.button.callback('✅ Оформить заказ', 'cart:go_checkout')]);
 
   return ctx.reply(lines.join('\n'), {
     parse_mode: 'Markdown',
@@ -49,6 +62,10 @@ async function showCart(ctx: Context) {
 
 export function cartModule(bot: any) {
   bot.hears('🛒 Корзина', showCart);
+
+  bot.action('noop', async (ctx: Context) => {
+    await ctx.answerCbQuery();
+  });
 
   bot.action(/^cart:inc:(\d+)$/, async (ctx: any) => {
     await ctx.answerCbQuery();
@@ -85,13 +102,14 @@ export function cartModule(bot: any) {
     await ctx.reply('🗑 Корзина очищена.');
   });
 
-  bot.action('cart:checkout', async (ctx: Context) => {
+  bot.action('cart:go_checkout', async (ctx: Context) => {
     await ctx.answerCbQuery();
-    await ctx.reply(
-      'Для оформления заказа:\n' +
-        '1. Добавьте адрес через «📍 Адреса доставки»\n' +
-        '2. Нажмите «📦 Оформить заказ»',
-    );
+    if (!ctx.from) return;
+    try {
+      await (ctx as any).scene.enter('checkout');
+    } catch {
+      await ctx.reply('Ошибка запуска оформления. Попробуйте снова.');
+    }
   });
 }
 

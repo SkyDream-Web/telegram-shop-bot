@@ -7,13 +7,12 @@ import type { Product } from '../types/index.js';
 export function catalogModule(bot: any) {
   bot.hears('🛍 Каталог', async (ctx: Context) => {
     const categories = await categoriesRepo.getAll();
-
     if (categories.length === 0) {
       return ctx.reply('Каталог пока пуст. Загляните позже!');
     }
-
-    const buttons = categories.map((c: any) => [Markup.button.callback(c.name, `cat:${c.slug}`)]);
-
+    const buttons = categories.map((c) => [
+      Markup.button.callback(c.name, `cat:${c.slug}`),
+    ]);
     return ctx.reply('Выберите категорию:', Markup.inlineKeyboard(buttons));
   });
 
@@ -35,23 +34,32 @@ export function catalogModule(bot: any) {
       ]);
 
       if (product.image_url) {
-        await ctx.replyWithPhoto(product.image_url, { caption, ...keyboard });
+        await ctx.replyWithPhoto(product.image_url, {
+          caption,
+          parse_mode: 'Markdown',
+          ...keyboard,
+        });
       } else {
-        await ctx.reply(caption, keyboard);
+        await ctx.reply(caption, { parse_mode: 'Markdown', ...keyboard });
       }
     }
   });
 
   bot.action(/^add:(\d+)$/, async (ctx: any) => {
-    await ctx.answerCbQuery('Добавлено в корзину ✅');
     const productId: number = Number(ctx.match[1]);
+    const product = await productsRepo.getById(productId);
+    if (!product) {
+      await ctx.answerCbQuery('Товар не найден ❌');
+      return;
+    }
     await addToCart(ctx, productId);
+    await ctx.answerCbQuery(`${product.name} добавлен в корзину ✅`);
   });
 }
 
 function formatProduct(p: Product): string {
   let text = `*${p.name}*\n`;
   if (p.description) text += `${p.description}\n`;
-  text += `\n💰 ${p.price.toFixed(2)} ₽`;
+  text += `\n💰 ${Number(p.price).toFixed(2)} ₽`;
   return text;
 }

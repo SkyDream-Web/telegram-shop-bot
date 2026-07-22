@@ -1,3 +1,20 @@
+export type OrderStatus =
+  | 'new'
+  | 'confirmed'
+  | 'preparing'
+  | 'delivering'
+  | 'completed'
+  | 'cancelled';
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  new: '🆕 Новый',
+  confirmed: '✅ Подтверждён',
+  preparing: '👨‍🍳 Готовится',
+  delivering: '🚚 В доставке',
+  completed: '📦 Доставлен',
+  cancelled: '❌ Отменён',
+};
+
 export interface Category {
   id: number;
   name: string;
@@ -64,9 +81,13 @@ export interface CartItem {
   created_at: string;
 }
 
+export interface CartItemWithProduct extends CartItem {
+  product: Product;
+}
+
 export interface Order {
   id: number;
-  user_id: number;
+  user_id: number | null;
   address_id: number | null;
   status: OrderStatus;
   delivery_date: string | null;
@@ -79,9 +100,15 @@ export interface Order {
 export interface OrderItem {
   id: number;
   order_id: number;
-  product_id: number;
+  product_id: number | null;
   quantity: number;
   price: number;
+}
+
+export interface OrderWithItems extends Order {
+  items: (OrderItem & { product: Product | null })[];
+  user: User | null;
+  address: Address | null;
 }
 
 export interface Manager {
@@ -89,6 +116,7 @@ export interface Manager {
   telegram_id: number;
   username: string | null;
   is_active: boolean;
+  created_at: string;
 }
 
 export interface SupportMessage {
@@ -100,24 +128,7 @@ export interface SupportMessage {
   created_at: string;
 }
 
-export type OrderStatus =
-  | 'pending'
-  | 'confirmed'
-  | 'preparing'
-  | 'delivering'
-  | 'completed'
-  | 'cancelled';
-
-export interface CartItemWithProduct extends CartItem {
-  product: Product;
+export interface SessionData {
+  awaitingAddress?: boolean;
+  supportMode?: boolean;
 }
-
-export interface OrderWithItems extends Order {
-  items: (OrderItem & { product: Product })[];
-  user: User;
-  address: Address | null;
-}
-
-export type SessionData = {
-  state?: string;
-};

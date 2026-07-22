@@ -6,7 +6,7 @@ const ITEMS = 'cart_items';
 
 export const cartsRepo = {
   async getOrCreate(userId: number): Promise<Cart> {
-    const existing = await this.getByUserId(userId);
+    const existing = await cartsRepo.getByUserId(userId);
     if (existing) return existing;
 
     const { data, error } = await getSupabase()
@@ -20,10 +20,7 @@ export const cartsRepo = {
 
   async getByUserId(userId: number): Promise<Cart | null> {
     const { data, error } = await getSupabase()
-      .from(CARTS)
-      .select('*')
-      .eq('user_id', userId)
-      .single();
+      .from(CARTS).select('*').eq('user_id', userId).single();
     if (error && error.code !== 'PGRST116') throw error;
     return data;
   },
@@ -31,14 +28,15 @@ export const cartsRepo = {
   async getItems(cartId: number): Promise<CartItemWithProduct[]> {
     const { data, error } = await getSupabase()
       .from(ITEMS)
-      .select('*, product:products(*)')
-      .eq('cart_id', cartId);
+      .select('*, product:products(id, name, slug, price, image_url, is_active)')
+      .eq('cart_id', cartId)
+      .order('created_at');
     if (error) throw error;
     return (data ?? []) as CartItemWithProduct[];
   },
 
   async addItem(cartId: number, productId: number, quantity = 1): Promise<CartItem> {
-    const existing = await this.getItemByProduct(cartId, productId);
+    const existing = await cartsRepo.getItemByProduct(cartId, productId);
 
     if (existing) {
       const { data, error } = await getSupabase()
@@ -62,40 +60,40 @@ export const cartsRepo = {
 
   async updateQuantity(itemId: number, quantity: number): Promise<void> {
     if (quantity <= 0) {
-      await this.removeItem(itemId);
+      await cartsRepo.removeItem(itemId);
       return;
     }
     const { error } = await getSupabase()
-      .from(ITEMS)
-      .update({ quantity })
-      .eq('id', itemId);
+      .from(ITEMS).update({ quantity }).eq('id', itemId);
     if (error) throw error;
   },
 
   async removeItem(itemId: number): Promise<void> {
     const { error } = await getSupabase()
-      .from(ITEMS)
-      .delete()
-      .eq('id', itemId);
+      .from(ITEMS).delete().eq('id', itemId);
     if (error) throw error;
   },
 
   async clearCart(cartId: number): Promise<void> {
     const { error } = await getSupabase()
-      .from(ITEMS)
-      .delete()
-      .eq('cart_id', cartId);
+      .from(ITEMS).delete().eq('cart_id', cartId);
     if (error) throw error;
   },
 
   async getItemByProduct(cartId: number, productId: number): Promise<CartItem | null> {
     const { data, error } = await getSupabase()
-      .from(ITEMS)
-      .select('*')
-      .eq('cart_id', cartId)
-      .eq('product_id', productId)
+      .from(ITEMS).select('*')
+      .eq('cart_id', cartId).eq('product_id', productId)
       .single();
     if (error && error.code !== 'PGRST116') throw error;
     return data;
+  },
+
+  async getItemCount(cartId: number): Promise<number> {
+    const { count, error } = await getSupabase()
+      .from(ITEMS).select('*', { count: 'exact', head: true })
+      .eq('cart_id', cartId);
+    if (error) throw error;
+    return count ?? 0;
   },
 };

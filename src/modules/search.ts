@@ -1,0 +1,99 @@
+import { Context, Markup } from 'telegraf';
+import { productsRepo } from '../repositories/products.repo.js';
+import { addToCart } from './cart.js';
+import { validateSearchQuery } from '../validators/index.js';
+
+export function searchModule(bot: any) {
+  bot.hears('🔍 Поиск', async (ctx: Context) => {
+    return ctx.reply(
+      '🔍 Введите запрос для поиска товаров:\n\n' +
+        'Можно искать по названию, описанию и тегам.\n' +
+        'Для возврата нажмите /start',
+    );
+  });
+
+  bot.action('search:start', async (ctx: any) => {
+    await ctx.answerCbQuery();
+    return ctx.reply(
+      '🔍 Введите запрос для поиска товаров:\n\n' +
+        'Можно искать по названию, описанию и тегам.\n' +
+        'Для возврата нажмите /start',
+    );
+  });
+
+  bot.action(/^search:add:(\d+)$/, async (ctx: any) => {
+    const productId: number = Number(ctx.match[1]);
+    await addToCart(ctx, productId);
+    await ctx.answerCbQuery('Добавлено в корзину ✅');
+  });
+
+  bot.on('text', async (ctx: any, next: () => Promise<void>) => {
+    if (!ctx.from) return next();
+    const text = ctx.message?.text;
+    if (!text) return next();
+
+    if (text.startsWith('/') || isMenuButton(text)) {
+      return next();
+    }
+
+    if (ctx.session?.awaitingAddress) {
+      return next();
+    }
+
+    if (ctx.session?.supportMode) {
+      return next();
+    }
+
+    const validation = validateSearchQuery(text);
+    if (!validation.success) {
+      await ctx.reply(validation.error.issues[0].message);
+      return;
+    }
+
+    await performSearch(ctx, validation.data);
+  });
+}
+
+async function performSearch(ctx: any, query: string) {
+  const results = await productsRepo.search(query);
+
+  if (results.length === 0) {
+    return ctx.reply(
+      `По запросу «${query}» ничего не найдено.`,
+      Markup.inlineKeyboard([
+        [Markup.button.callback('🔍 Новый поиск', 'search:start')],
+      ]),
+    );
+  }
+
+  await ctx.reply(`Найдено ${results.length} товаров по запросу «${query}»:`);
+
+  for (const product of results) {
+    let caption = `*${product.name}*\n`;
+    if (product.description) caption += `${product.description}\n`;
+    caption += `\n💰 ${Number(product.price).toFixed(2)} ₽`;
+
+    const keyboard = Markup.inlineKeyboard([
+      Markup.button.callback('🛒 В корзину', `search:add:${product.id}`),
+    ]);
+
+    if (product.image_url) {
+      await ctx.replyWithPhoto(product.image_url, {
+        caption,
+        parse_mode: 'Markdown',
+        ...keyboard,
+      });
+    } else {
+      await ctx.reply(caption, { parse_mode: 'Markdown', ...keyboard });
+    }
+  }
+}
+
+function isMenuButton(text: string): boolean {
+  const buttons = [
+    '🛍 Каталог', '🔍 Поиск', '🛒 Корзина', '✅ Оформить заказ',
+    '📦 Мои заказы', '📍 Адреса доставки', '💬 Связаться с менеджером',
+    'ℹ️ Помощь',
+  ];
+  return buttons.includes(text);
+}

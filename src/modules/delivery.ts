@@ -1,55 +1,61 @@
 import { Context, Markup } from 'telegraf';
 import { addressesRepo } from '../repositories/addresses.repo.js';
 import { usersRepo } from '../repositories/users.repo.js';
-import { createOrderFromCart, notifyManager } from './order.js';
 
 export function deliveryModule(bot: any) {
-  bot.hears('📍 Адреса доставки', async (ctx: Context) => {
+  bot.hears('📍 Адреса доставки', async (ctx: any) => {
     if (!ctx.from) return;
+    if (ctx.session) ctx.session.awaitingAddress = false;
+
     const user = await usersRepo.findOrCreate(ctx.from.id);
     const addresses = await addressesRepo.getAll(user.id);
 
     const buttons: any[][] = addresses.map((a) => [
-      Markup.button.callback(`${a.is_default ? '⭐ ' : ''}${a.label}`, `addr:${a.id}`),
+      Markup.button.callback(
+        `${a.is_default ? '⭐ ' : ''}${a.label} — ${a.address_text.slice(0, 30)}`,
+        `addr:view:${a.id}`,
+      ),
     ]);
 
     buttons.push([Markup.button.callback('➕ Добавить адрес', 'addr:add')]);
-    buttons.push([Markup.button.callback('📦 Оформить заказ', 'order:create')]);
 
     const text =
       addresses.length > 0
-        ? 'Выберите адрес доставки или оформите заказ:'
-        : 'У вас пока нет адресов. Добавьте адрес или оформите заказ.';
+        ? '*📍 Ваши адреса доставки:*'
+        : 'У вас пока нет адресов. Добавьте первый адрес.';
 
-    return ctx.reply(text, Markup.inlineKeyboard(buttons));
+    return ctx.reply(text, {
+      parse_mode: 'Markdown',
+      ...Markup.inlineKeyboard(buttons),
+    });
   });
 
-  bot.action(/^addr:(\d+)$/, async (ctx: any) => {
+  bot.action(/^addr:view:(\d+)$/, async (ctx: any) => {
     await ctx.answerCbQuery();
     const addrId: number = Number(ctx.match[1]);
     const address = await addressesRepo.getById(addrId);
     if (!address) return ctx.reply('Адрес не найден.');
 
-    const text =
-      `📍 *${address.label}*\n` +
-      `${address.address_text}\n` +
-      (address.latitude && address.longitude
-        ? `Координаты: ${address.latitude}, ${address.longitude}`
-        : '');
+    let text = `*📍 ${address.label}*\n${address.address_text}`;
+    if (address.latitude && address.longitude) {
+      text += `\n📐 ${Number(address.latitude).toFixed(5)}, ${Number(address.longitude).toFixed(5)}`;
+    }
 
     const buttons = [
       Markup.button.callback('🗑 Удалить', `addr:del:${addrId}`),
     ];
 
-    return ctx.reply(text, { parse_mode: 'Markdown', ...Markup.inlineKeyboard([buttons]) });
+    return ctx.reply(text, {
+      parse_mode: 'Markdown',
+      ...Markup.inlineKeyboard([buttons]),
+    });
   });
 
-  bot.action('addr:add', async (ctx: Context) => {
+  bot.action('addr:add', async (ctx: any) => {
     await ctx.answerCbQuery();
+    if (ctx.session) ctx.session.awaitingAddress = true;
     await ctx.reply(
-      'Отправьте адрес доставки текстом.\n' +
-        'Например: *ул. Пушкина, д. 10, кв. 5*\n\n' +
-        'Для точного определения — отправьте геолокацию.',
+      '📝 Отправьте адрес текстом.\n\nНапример: *ул. Пушкина, д. 10, кв. 5*\n\nИли отправьте геолокацию.',
       { parse_mode: 'Markdown' },
     );
   });
@@ -61,18 +67,18 @@ export function deliveryModule(bot: any) {
     await ctx.reply('🗑 Адрес удалён.');
   });
 
-  bot.action('order:create', async (ctx: Context) => {
-    await ctx.answerCbQuery();
-    const order = await createOrderFromCart(ctx);
-    if (!order) {
-      return ctx.reply('🛒 Корзина пуста. Добавьте товары перед оформлением заказа.');
-    }
-    await notifyManager(ctx, order);
-    await ctx.reply(
-      `✅ Заказ *#${order.id}* оформлен!\n` +
-        `Сумма: ${order.total_price.toFixed(2)} ₽\n\n` +
-        'Менеджер свяжется с вами для подтверждения.',
-      { parse_mode: 'Markdown' },
-    );
+  bot.on('location', async (ctx: any) => {
+    if (!ctx.from) return;
+    const loc = ctx.message?.location;
+    if (!loc) return;
+
+    if (ctx.session) ctx.session.awaitingAddress = false;
+
+    const user = await usersRepo.findOrCreate(ctx.from.id);
+    await addressesRepo.create(user.id, 'Геолокация', `${loc.latitude}, ${loc.longitude}`, {
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+    });
+    await ctx.reply('📍 Адрес по геолокации сохранён!');
   });
 }
