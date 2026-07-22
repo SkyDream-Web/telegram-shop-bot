@@ -1,20 +1,33 @@
-import { Telegraf, Scenes } from 'telegraf';
+import { Telegraf } from 'telegraf';
 import { env } from './config/env.js';
 import { setupBot } from './bot/setup.js';
+import { logger } from './utils/logger.js';
+import type { BotContext } from './types/context.js';
 
 if (!env.botToken) {
-  console.error('BOT_TOKEN is not set. Please add it to .env');
+  logger.error('BOT_TOKEN is not set. Please add it to .env');
   process.exit(1);
-
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const bot = new Telegraf<any>(env.botToken);
+const bot = new Telegraf<BotContext>(env.botToken);
 
 setupBot(bot);
 
 bot.launch();
-console.log('Bot started successfully');
+logger.info('Bot started successfully');
 
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
+process.once('SIGINT', () => {
+  logger.info('SIGINT received, stopping bot...');
+  bot.stop('SIGINT');
+});
+process.once('SIGTERM', () => {
+  logger.info('SIGTERM received, stopping bot...');
+  bot.stop('SIGTERM');
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught exception', err);
+});
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled rejection', reason);
+});

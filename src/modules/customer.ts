@@ -1,18 +1,31 @@
-import { Context, Markup } from 'telegraf';
+import { Telegraf, Markup } from 'telegraf';
 import { usersRepo } from '../repositories/users.repo.js';
+import type { BotContext } from '../types/context.js';
+import { getSession } from '../types/context.js';
 
-export function customerModule(bot: any) {
-  bot.start(async (ctx: any) => {
+const MAIN_KEYBOARD = {
+  keyboard: [
+    [{ text: '🛍 Каталог' }, { text: '🔍 Поиск' }],
+    [{ text: '🛒 Корзина' }, { text: '✅ Оформить заказ' }],
+    [{ text: '📦 Мои заказы' }],
+    [{ text: '📍 Адреса доставки' }],
+    [{ text: '💬 Связаться с менеджером' }],
+    [{ text: 'ℹ️ Помощь' }],
+  ],
+  resize_keyboard: true,
+};
+
+export function customerModule(bot: Telegraf<BotContext>) {
+  bot.start(async (ctx: BotContext) => {
     if (!ctx.from) return;
-    if (ctx.session) {
-      ctx.session.awaitingAddress = false;
-      ctx.session.supportMode = false;
-    }
+    const session = getSession(ctx);
+    session.awaitingAddress = false;
+    session.supportMode = false;
     await usersRepo.findOrCreate(ctx.from.id, ctx.from.username, ctx.from.first_name);
     await sendMainMenu(ctx);
   });
 
-  bot.hears('ℹ️ Помощь', (ctx: Context) => {
+  bot.hears('ℹ️ Помощь', async (ctx: BotContext) => {
     return ctx.reply(
       '*Как пользоваться ботом:*\n\n' +
         '1. 🛍 *Каталог* — просмотр товаров по категориям\n' +
@@ -28,21 +41,6 @@ export function customerModule(bot: any) {
   });
 }
 
-export async function sendMainMenu(ctx: Context) {
-  return ctx.reply(
-    'Выберите действие:',
-    {
-      reply_markup: {
-        keyboard: [
-          [{ text: '🛍 Каталог' }, { text: '🔍 Поиск' }],
-          [{ text: '🛒 Корзина' }, { text: '✅ Оформить заказ' }],
-          [{ text: '📦 Мои заказы' }],
-          [{ text: '📍 Адреса доставки' }],
-          [{ text: '💬 Связаться с менеджером' }],
-          [{ text: 'ℹ️ Помощь' }],
-        ],
-        resize_keyboard: true,
-      },
-    },
-  );
+export async function sendMainMenu(ctx: { reply: Function }) {
+  return ctx.reply('Выберите действие:', MAIN_KEYBOARD);
 }

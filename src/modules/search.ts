@@ -1,10 +1,12 @@
-import { Context, Markup } from 'telegraf';
+import { Telegraf, Markup } from 'telegraf';
 import { productsRepo } from '../repositories/products.repo.js';
 import { addToCart } from './cart.js';
 import { validateSearchQuery } from '../validators/index.js';
+import type { BotContext } from '../types/context.js';
+import { getSession } from '../types/context.js';
 
-export function searchModule(bot: any) {
-  bot.hears('🔍 Поиск', async (ctx: Context) => {
+export function searchModule(bot: Telegraf<BotContext>) {
+  bot.hears('🔍 Поиск', async (ctx) => {
     return ctx.reply(
       '🔍 Введите запрос для поиска товаров:\n\n' +
         'Можно искать по названию, описанию и тегам.\n' +
@@ -12,7 +14,7 @@ export function searchModule(bot: any) {
     );
   });
 
-  bot.action('search:start', async (ctx: any) => {
+  bot.action('search:start', async (ctx) => {
     await ctx.answerCbQuery();
     return ctx.reply(
       '🔍 Введите запрос для поиска товаров:\n\n' +
@@ -21,28 +23,21 @@ export function searchModule(bot: any) {
     );
   });
 
-  bot.action(/^search:add:(\d+)$/, async (ctx: any) => {
-    const productId: number = Number(ctx.match[1]);
+  bot.action(/^search:add:(\d+)$/, async (ctx) => {
+    if (!ctx.match) return;
+    const productId = Number(ctx.match[1]);
     await addToCart(ctx, productId);
     await ctx.answerCbQuery('Добавлено в корзину ✅');
   });
 
-  bot.on('text', async (ctx: any, next: () => Promise<void>) => {
+  bot.on('text', async (ctx, next: () => Promise<void>) => {
     if (!ctx.from) return next();
-    const text = ctx.message?.text;
+    const text = ctx.message.text;
     if (!text) return next();
 
-    if (text.startsWith('/') || isMenuButton(text)) {
-      return next();
-    }
-
-    if (ctx.session?.awaitingAddress) {
-      return next();
-    }
-
-    if (ctx.session?.supportMode) {
-      return next();
-    }
+    if (text.startsWith('/') || isMenuButton(text)) return next();
+    if (getSession(ctx).awaitingAddress) return next();
+    if (getSession(ctx).supportMode) return next();
 
     const validation = validateSearchQuery(text);
     if (!validation.success) {
@@ -54,7 +49,7 @@ export function searchModule(bot: any) {
   });
 }
 
-async function performSearch(ctx: any, query: string) {
+async function performSearch(ctx: BotContext, query: string) {
   const results = await productsRepo.search(query);
 
   if (results.length === 0) {
@@ -72,6 +67,7 @@ async function performSearch(ctx: any, query: string) {
     let caption = `*${product.name}*\n`;
     if (product.description) caption += `${product.description}\n`;
     caption += `\n💰 ${Number(product.price).toFixed(2)} ₽`;
+    caption += `\n📦 В наличии: ${product.stock} шт.`;
 
     const keyboard = Markup.inlineKeyboard([
       Markup.button.callback('🛒 В корзину', `search:add:${product.id}`),
@@ -89,11 +85,12 @@ async function performSearch(ctx: any, query: string) {
   }
 }
 
+const MENU_BUTTONS = [
+  '🛍 Каталог', '🔍 Поиск', '🛒 Корзина', '✅ Оформить заказ',
+  '📦 Мои заказы', '📍 Адреса доставки', '💬 Связаться с менеджером',
+  'ℹ️ Помощь',
+];
+
 function isMenuButton(text: string): boolean {
-  const buttons = [
-    '🛍 Каталог', '🔍 Поиск', '🛒 Корзина', '✅ Оформить заказ',
-    '📦 Мои заказы', '📍 Адреса доставки', '💬 Связаться с менеджером',
-    'ℹ️ Помощь',
-  ];
-  return buttons.includes(text);
+  return MENU_BUTTONS.includes(text);
 }

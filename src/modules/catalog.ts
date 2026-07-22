@@ -1,11 +1,20 @@
-import { Context, Markup } from 'telegraf';
+import { Telegraf, Markup } from 'telegraf';
 import { categoriesRepo } from '../repositories/categories.repo.js';
 import { productsRepo } from '../repositories/products.repo.js';
 import { addToCart } from './cart.js';
 import type { Product } from '../types/index.js';
+import type { BotContext } from '../types/context.js';
 
-export function catalogModule(bot: any) {
-  bot.hears('🛍 Каталог', async (ctx: Context) => {
+function formatProduct(p: Product): string {
+  let text = `*${p.name}*\n`;
+  if (p.description) text += `${p.description}\n`;
+  text += `\n💰 ${Number(p.price).toFixed(2)} ₽`;
+  if (p.stock !== undefined) text += `\n📦 В наличии: ${p.stock} шт.`;
+  return text;
+}
+
+export function catalogModule(bot: Telegraf<BotContext>) {
+  bot.hears('🛍 Каталог', async (ctx: BotContext) => {
     const categories = await categoriesRepo.getAll();
     if (categories.length === 0) {
       return ctx.reply('Каталог пока пуст. Загляните позже!');
@@ -16,9 +25,10 @@ export function catalogModule(bot: any) {
     return ctx.reply('Выберите категорию:', Markup.inlineKeyboard(buttons));
   });
 
-  bot.action(/^cat:(.+)$/, async (ctx: any) => {
+  bot.action(/^cat:(.+)$/, async (ctx) => {
     await ctx.answerCbQuery();
-    const slug: string = ctx.match[1];
+    if (!ctx.match) return;
+    const slug = ctx.match[1];
     const category = await categoriesRepo.getBySlug(slug);
     if (!category) return ctx.reply('Категория не найдена.');
 
@@ -45,21 +55,19 @@ export function catalogModule(bot: any) {
     }
   });
 
-  bot.action(/^add:(\d+)$/, async (ctx: any) => {
-    const productId: number = Number(ctx.match[1]);
+  bot.action(/^add:(\d+)$/, async (ctx) => {
+    if (!ctx.match) return;
+    const productId = Number(ctx.match[1]);
     const product = await productsRepo.getById(productId);
     if (!product) {
       await ctx.answerCbQuery('Товар не найден ❌');
       return;
     }
+    if (product.stock <= 0) {
+      await ctx.answerCbQuery('Товар закончился ❌');
+      return;
+    }
     await addToCart(ctx, productId);
     await ctx.answerCbQuery(`${product.name} добавлен в корзину ✅`);
   });
-}
-
-function formatProduct(p: Product): string {
-  let text = `*${p.name}*\n`;
-  if (p.description) text += `${p.description}\n`;
-  text += `\n💰 ${Number(p.price).toFixed(2)} ₽`;
-  return text;
 }

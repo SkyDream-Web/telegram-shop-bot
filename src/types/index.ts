@@ -6,6 +6,8 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled';
 
+export type ManagerRole = 'admin' | 'manager' | 'courier';
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   new: '🆕 Новый',
   confirmed: '✅ Подтверждён',
@@ -13,6 +15,12 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   delivering: '🚚 В доставке',
   completed: '📦 Доставлен',
   cancelled: '❌ Отменён',
+};
+
+export const MANAGER_ROLE_LABELS: Record<ManagerRole, string> = {
+  admin: '👑 Администратор',
+  manager: '💼 Менеджер',
+  courier: '🛵 Курьер',
 };
 
 export interface Category {
@@ -32,6 +40,7 @@ export interface Product {
   description: string | null;
   price: number;
   image_url: string | null;
+  stock: number;
   is_active: boolean;
   created_at: string;
 }
@@ -94,6 +103,14 @@ export interface Order {
   delivery_time: string | null;
   total_price: number;
   notes: string | null;
+  checkout_token: string | null;
+  delivery_address_text: string | null;
+  delivery_address_label: string | null;
+  delivery_latitude: number | null;
+  delivery_longitude: number | null;
+  customer_phone: string | null;
+  customer_name: string | null;
+  customer_username: string | null;
   created_at: string;
 }
 
@@ -103,6 +120,8 @@ export interface OrderItem {
   product_id: number | null;
   quantity: number;
   price: number;
+  product_name: string | null;
+  product_image_url: string | null;
 }
 
 export interface OrderWithItems extends Order {
@@ -111,10 +130,20 @@ export interface OrderWithItems extends Order {
   address: Address | null;
 }
 
+export interface OrderStatusHistory {
+  id: number;
+  order_id: number;
+  status: OrderStatus;
+  changed_by: number | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface Manager {
   id: number;
   telegram_id: number;
   username: string | null;
+  role: ManagerRole;
   is_active: boolean;
   created_at: string;
 }
@@ -126,9 +155,4 @@ export interface SupportMessage {
   reply: string | null;
   is_resolved: boolean;
   created_at: string;
-}
-
-export interface SessionData {
-  awaitingAddress?: boolean;
-  supportMode?: boolean;
 }

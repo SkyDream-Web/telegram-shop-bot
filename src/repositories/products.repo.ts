@@ -35,6 +35,23 @@ export const productsRepo = {
     return data ?? [];
   },
 
+  async checkStock(items: { productId: number; quantity: number }[]): Promise<{ ok: boolean; errors: string[] }> {
+    const errors: string[] = [];
+    for (const item of items) {
+      const product = await productsRepo.getById(item.productId);
+      if (!product) {
+        errors.push(`Товар #${item.productId} не найден`);
+      } else if (product.stock < item.quantity) {
+        errors.push(`"${product.name}": в наличии ${product.stock}, запрошено ${item.quantity}`);
+      }
+    }
+    return { ok: errors.length === 0, errors };
+  },
+
+  async decrementStock(productId: number, quantity: number): Promise<void> {
+    await getSupabase().rpc('decrement_stock', { p_product_id: productId, p_quantity: quantity });
+  },
+
   async search(query: string): Promise<Product[]> {
     const q = query.trim();
     if (!q) return [];
