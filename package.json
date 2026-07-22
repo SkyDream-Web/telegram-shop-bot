@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.110.8",
     "dotenv": "^16.4.3",
     "telegraf": "^4.16.0"
   },
