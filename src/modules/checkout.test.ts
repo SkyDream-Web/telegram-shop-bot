@@ -407,8 +407,7 @@ describe('checkoutScene', () => {
         confirming: true,
       });
       await createOrder(ctx);
-      expect(repliedWith(ctx, 'Ошибка создания заказа')).toBe(true);
-      expect(repliedWith(ctx, 'Insufficient stock')).toBe(true);
+      expect(repliedWith(ctx, 'Не удалось создать заказ')).toBe(true);
       expect(ctx.scene.leave).toHaveBeenCalled();
     });
 
@@ -425,7 +424,7 @@ describe('checkoutScene', () => {
         confirming: true,
       });
       await createOrder(ctx);
-      expect(repliedWith(ctx, 'Product 999 not found')).toBe(true);
+      expect(repliedWith(ctx, 'Не удалось создать заказ')).toBe(true);
       expect(ctx.scene.leave).toHaveBeenCalled();
     });
   });
@@ -537,7 +536,7 @@ describe('checkoutScene', () => {
         checkoutToken: 'token-user-222',
       });
       await createOrder(ctx2);
-      expect(repliedWith(ctx2, 'Ошибка создания заказа')).toBe(true);
+      expect(repliedWith(ctx2, 'Не удалось создать заказ')).toBe(true);
     });
 
     it('same user double-tap second click blocked by confirming guard', async () => {
@@ -552,6 +551,30 @@ describe('checkoutScene', () => {
       await step4_confirm(ctx1);
       expect(ctx1.answerCbQuery).toHaveBeenCalledWith('Обработка...');
       expect(ordersRepo.createAtomic).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('R1 regression: product_id key (not productId)', () => {
+    it('sends product_id (snake_case) to createAtomic, not productId (camelCase)', async () => {
+      const ctx = createMockCtx({ callbackQueryData: 'co:confirm:yes' });
+      setState(ctx, {
+        items: mockCartItems,
+        addressId: 100,
+        deliveryDate: '2025-07-25',
+        deliveryTime: '12:00 — 12:00',
+        confirming: true,
+      });
+      await createOrder(ctx);
+
+      const callArgs = vi.mocked(ordersRepo.createAtomic).mock.calls[0];
+      const itemsArray = callArgs[2] as Array<Record<string, unknown>>;
+
+      expect(itemsArray.length).toBeGreaterThan(0);
+      for (const item of itemsArray) {
+        expect(item).toHaveProperty('product_id');
+        expect(item).not.toHaveProperty('productId');
+        expect(typeof item.product_id).toBe('number');
+      }
     });
   });
 });

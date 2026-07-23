@@ -5,10 +5,11 @@ let supabase: SupabaseClient;
 
 export function getSupabase(): SupabaseClient {
   if (!supabase) {
-    if (!env.supabaseUrl || !env.supabaseAnonKey) {
-      throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be set');
+    const key = env.supabaseServiceRoleKey || env.supabaseAnonKey;
+    if (!env.supabaseUrl || !key) {
+      throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
     }
-    supabase = createClient(env.supabaseUrl, env.supabaseAnonKey);
+    supabase = createClient(env.supabaseUrl, key);
   }
   return supabase;
 }

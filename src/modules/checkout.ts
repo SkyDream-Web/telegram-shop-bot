@@ -493,7 +493,7 @@ export async function createOrder(ctx: BotContext) {
 
     // Cross-check quantities (DB state may differ from wizard state)
     const items = freshItems.map((item) => ({
-      productId: item.product_id,
+      product_id: item.product_id,
       quantity: item.quantity,
     }));
 
@@ -523,8 +523,7 @@ export async function createOrder(ctx: BotContext) {
     logger.info(`Order #${order.id} created by user ${user.telegram_id}`);
   } catch (err) {
     logger.error('Failed to create order', err);
-    const msg = err instanceof Error ? err.message : 'Неизвестная ошибка';
-    await ctx.reply(`Ошибка создания заказа: ${escapeMarkdown(msg)}`, { parse_mode: 'MarkdownV2' });
+    await ctx.reply('Не удалось создать заказ. Попробуйте ещё раз или обратитесь к менеджеру.', { parse_mode: 'Markdown' });
   }
 
   return ctx.scene.leave();

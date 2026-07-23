@@ -4,6 +4,8 @@ import type { CartItemWithProduct, User } from './index.js';
 export interface SessionData extends Scenes.WizardSessionData {
   awaitingAddress?: boolean;
   supportMode?: boolean;
+  awaitingNameChoice?: boolean;
+  awaitingCustomName?: boolean;
 }
 
 export interface WizardState {

@@ -14,7 +14,7 @@ export const ordersRepo = {
   async createAtomic(
     userId: number,
     addressId: number | null,
-    items: { productId: number; quantity: number }[],
+    items: { product_id: number; quantity: number }[],
     opts?: { deliveryDate?: string | null; deliveryTime?: string | null; checkoutToken?: string },
   ): Promise<Order> {
     const { data, error } = await getSupabase()
@@ -46,7 +46,7 @@ export const ordersRepo = {
     return order;
   },
 
-  async getByCheckoutToken(token: string): Promise<Order | null> {
+  async getByCheckoutToken(token: string): Promise<OrderWithItems | null> {
     const { data, error } = await getSupabase()
       .from(T)
       .select(`
@@ -61,7 +61,7 @@ export const ordersRepo = {
     return data as OrderWithItems | null;
   },
 
-  async getById(id: number): Promise<Order | null> {
+  async getById(id: number): Promise<OrderWithItems | null> {
     const { data, error } = await getSupabase()
       .from(T)
       .select(`
@@ -103,7 +103,7 @@ export const ordersRepo = {
     return data ?? [];
   },
 
-  async getActive(): Promise<Order[]> {
+  async getActive(): Promise<OrderWithItems[]> {
     const { data, error } = await getSupabase()
       .from(T).select(`
         *,

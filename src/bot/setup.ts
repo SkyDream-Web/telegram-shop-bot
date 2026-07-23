@@ -1,4 +1,4 @@
-import { Telegraf, Scenes } from 'telegraf';
+import { Telegraf, Scenes, session } from 'telegraf';
 import { customerModule } from '../modules/customer.js';
 import { catalogModule } from '../modules/catalog.js';
 import { cartModule } from '../modules/cart.js';
@@ -14,6 +14,7 @@ import { logger } from '../utils/logger.js';
 import type { BotContext, SessionData } from '../types/context.js';
 
 export function setupBot(bot: Telegraf<BotContext>) {
+  bot.use(session());
   const stage = new Scenes.Stage<BotContext>([checkoutScene]);
   bot.use(stage.middleware());
 

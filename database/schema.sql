@@ -162,6 +162,34 @@ create index idx_managers_telegram on managers(telegram_id);
 create index idx_orders_checkout_token on orders(checkout_token) where checkout_token IS NOT NULL;
 
 -- =============================================
+-- Row Level Security (RLS)
+-- =============================================
+-- PII tables: RLS enabled, no policies = anon blocked
+-- Public tables: RLS enabled, SELECT policy = anon can read catalog
+-- service_role bypasses RLS (used by bot)
+
+-- Enable RLS on all tables
+alter table users enable row level security;
+alter table addresses enable row level security;
+alter table orders enable row level security;
+alter table order_items enable row level security;
+alter table order_status_history enable row level security;
+alter table managers enable row level security;
+alter table carts enable row level security;
+alter table cart_items enable row level security;
+alter table support_messages enable row level security;
+alter table products enable row level security;
+alter table categories enable row level security;
+alter table tags enable row level security;
+alter table product_tags enable row level security;
+
+-- Public read-only policies (catalog)
+create policy "Public read products" on products for select using (true);
+create policy "Public read categories" on categories for select using (true);
+create policy "Public read tags" on tags for select using (true);
+create policy "Public read product_tags" on product_tags for select using (true);
+
+-- =============================================
 -- Atomic order creation function
 -- =============================================
 create or replace function create_order_atomic(
@@ -174,6 +202,8 @@ create or replace function create_order_atomic(
 )
 returns bigint
 language plpgsql
+security definer
+set search_path = public
 as $$
 declare
   v_order_id bigint;
@@ -189,6 +219,11 @@ declare
   v_customer_name text;
   v_customer_username text;
 begin
+  -- [GUARD] Reject empty items
+  if p_items is null or jsonb_array_length(p_items) = 0 then
+    raise exception 'Order must contain at least one item';
+  end if;
+
   -- [IDEMPOTENCY] If token already used, return existing order
   if p_checkout_token IS NOT NULL then
     select id into v_order_id
@@ -205,6 +240,14 @@ begin
   into v_customer_phone, v_customer_name, v_customer_username
   from users where id = p_user_id;
 
+  -- [VALIDATE] Address belongs to user
+  if not exists (
+    select 1 from addresses
+    where id = p_address_id and user_id = p_user_id
+  ) then
+    raise exception 'Address % does not belong to user %', p_address_id, p_user_id;
+  end if;
+
   -- [SNAPSHOT] Address info
   select address_text, label, latitude, longitude
   into v_address_text, v_address_label, v_address_lat, v_address_lon
@@ -215,6 +258,11 @@ begin
     select item from jsonb_array_elements(p_items) as item
     order by (item->>'product_id')::bigint
   loop
+    -- [GUARD] Validate quantity > 0 (defense-in-depth)
+    if (v_item->>'quantity')::int <= 0 then
+      raise exception 'Quantity must be at least 1 for product %', v_item->>'product_id';
+    end if;
+
     select id, name, price, stock, image_url into v_product
     from products
     where id = (v_item->>'product_id')::bigint

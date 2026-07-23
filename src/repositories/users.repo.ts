@@ -47,4 +47,10 @@ export const usersRepo = {
       .from(T).update({ phone }).eq('telegram_id', telegramId);
     if (error) throw error;
   },
+
+  async updateFirstName(telegramId: number, firstName: string): Promise<void> {
+    const { error } = await getSupabase()
+      .from(T).update({ first_name: firstName }).eq('telegram_id', telegramId);
+    if (error) throw error;
+  },
 };

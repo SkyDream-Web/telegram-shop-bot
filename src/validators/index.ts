@@ -13,6 +13,8 @@ export const deliveryTimeSchema = z.string().min(1, 'Выберите время
 
 export const searchQuerySchema = z.string().min(1, 'Введите поисковый запрос').max(200);
 
+export const displayNameSchema = z.string().trim().min(1, 'Имя не может быть пустым').max(100, 'Имя слишком длинное (максимум 100 символов)');
+
 export const orderCreateSchema = z.object({
   userId: z.number().positive(),
   addressId: z.number().positive().nullable(),
@@ -32,6 +34,10 @@ export function validateAddressInput(data: unknown) {
 
 export function validateSearchQuery(query: string) {
   return searchQuerySchema.safeParse(query.trim());
+}
+
+export function validateDisplayName(name: string) {
+  return displayNameSchema.safeParse(name);
 }
 
 export function validateOrderCreate(data: unknown) {
